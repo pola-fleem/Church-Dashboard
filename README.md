@@ -1,25 +1,54 @@
 # Church Dashboard (إدارة الخدمة)
 
-An Arabic, right-to-left admin dashboard for managing academic years, subjects, teachers, groups, students and attendance. It is the frontend for the ChurchCenter API at `https://church.doasp.net`.
-
-> **Status:** features are complete except authentication. Do not use real data until login is in place on both the frontend and the backend.
+An Arabic, right-to-left admin dashboard for a church service: academic years, subjects, teachers, groups, students and attendance. This repository is the frontend.
 
 ## Contents
-1. [Tech stack](#tech-stack)
-2. [Getting started](#getting-started)
-3. [Configuration and deployment](#configuration-and-deployment)
-4. [Pages](#pages)
-5. [Features](#features)
+1. [Features](#features)
+2. [Tech stack](#tech-stack)
+3. [Getting started](#getting-started)
+4. [Configuration and deployment](#configuration-and-deployment)
+5. [Pages](#pages)
 6. [Business rules](#business-rules)
 7. [Project structure](#project-structure)
 8. [How the code works](#how-the-code-works)
-9. [API endpoints](#api-endpoints)
+9. [API](#api)
 10. [Design system](#design-system)
 11. [Testing](#testing)
 12. [Security](#security)
-13. [Authentication: next step](#authentication-next-step)
-14. [Known limitations](#known-limitations)
-15. [Troubleshooting](#troubleshooting)
+13. [Known limitations](#known-limitations)
+14. [Troubleshooting](#troubleshooting)
+
+## Features
+
+**Sign in.** Every page except `/login` needs a session.
+
+**Home and timetable.** Home shows the number of students, active groups, teachers and today's sessions, followed by today's schedule. The timetable shows one day of the week at a time.
+
+**Academic years, subjects and teachers.** Add, edit, search, deactivate, reactivate and delete. If deleting is refused because of linked data, the app offers to deactivate instead. Years and subjects are linked with checkboxes. Teachers are assigned to subject and year pairs.
+
+**Groups**
+- Filter by name, teacher, academic year, subject and day.
+- Create a group with one or more weekly times, and add students from an Excel file or by searching registered students.
+- Edit, deactivate, reactivate and delete.
+- Add, remove or transfer students.
+- Export a group's students to Excel.
+
+**Students**
+- Add one student, or several one after another with "حفظ وإضافة آخر".
+- Bulk add up to 200, typed or from Excel.
+- Edit, deactivate, reactivate and delete permanently.
+- A details page with profile, groups and attendance history.
+- Printable QR cards, for one student or all students matching the current search and filters.
+
+**Attendance**
+- Scan a QR card or type the student code.
+- Confirm each check-in, and cancel it if needed.
+- History per student, filtered by subject, teacher, group and date.
+
+**Settings**
+- Theme: automatic (follows the device), light or dark.
+- Sign out.
+- [Term reset](#term-reset).
 
 ## Tech stack
 | Tool | Used for |
@@ -28,13 +57,13 @@ An Arabic, right-to-left admin dashboard for managing academic years, subjects, 
 | Vite 6 | Dev server and build |
 | Tailwind CSS 4 | Styling |
 | React Router 7 | Routing |
-| TanStack Query 5 | Server data caching |
+| TanStack Query 5 | Server data and caching |
 | `qrcode.react` | Drawing QR codes |
-| `html5-qrcode` 2.3.8 | Camera QR scanning |
+| `html5-qrcode` 2.3.8 | Scanning with the camera |
 | `write-excel-file` 4.1.12 | Excel export |
 
 ## Getting started
-Requires Node.js 20 or newer.
+Requires Node.js 20 or newer. You also need an account on the backend to sign in.
 
 ```bash
 npm install
@@ -46,82 +75,38 @@ npm run preview   # serve the production build locally
 
 Run `npm install` again whenever `package.json` changes.
 
+The development server talks to the **real backend**. Anything you save or delete there is real.
+
 ## Configuration and deployment
 | Environment | How `/api` reaches the backend |
 |---|---|
 | Development | Proxy in `vite.config.js` |
 | Vercel | Rewrite in `vercel.json`, which also makes page refresh work |
-| Other hosts | Set `VITE_API_URL` to the backend address. The backend must allow CORS, and the host must serve `index.html` for every route |
+| Other hosts | Set `VITE_API_URL` to the backend address (see `.env.example`). The backend must allow CORS, and the host must serve `index.html` for every route |
 
 - Camera scanning needs **HTTPS** (`localhost` is fine).
-- Never put secrets in a `VITE_` variable. Vite copies them into the public JavaScript.
-- The Vercel rewrite has not been tested on a real deployment.
+- Never put secrets in a `VITE_` variable. They are copied into the public JavaScript.
 
 ## Pages
 | Route | Page |
 |---|---|
+| `/login` | Sign in |
 | `/` | Home |
 | `/timetable` | Weekly timetable |
 | `/years` | Academic years |
 | `/subjects` | Subjects |
 | `/teachers` | Teachers |
-| `/groups` | Groups list |
-| `/groups/new` | Create group |
+| `/groups` | Groups |
+| `/groups/new` | Create a group |
 | `/groups/:id` | Group details |
-| `/students` | Students list |
+| `/students` | Students |
 | `/students/bulk` | Bulk add students |
 | `/students/:id` | Student details |
 | `/students/:id/attendance` | Attendance history (accepts `?groupId=` and `?subjectId=`) |
-| `/attendance` | Attendance check-in |
-| `/settings` | Settings and term reset |
+| `/attendance` | Check-in |
+| `/settings` | Theme, sign out and term reset |
 
-Unknown routes redirect to Home.
-
-## Features
-
-### Home and timetable
-- Home shows the number of students, active groups and teachers, plus today's sessions.
-- The timetable shows one day at a time, chosen from a list, ordered by start time.
-
-### Academic years, subjects and teachers
-- Add, edit, search, deactivate, reactivate and delete.
-- If deletion is refused because of linked data (`409`), the app offers to deactivate instead.
-- Deactivated items are hidden until "عرض غير المفعل" is ticked.
-- Years and subjects are linked to each other with checkboxes.
-- Teachers need a name and a phone number. They are assigned to subject and year pairs.
-
-### Groups
-- Filters: name, teacher, academic year, subject and day. Deactivated groups are shown by default.
-- Create: name, optional term, year, subject, teacher and one or more weekly times.
-- Students are added during creation by Excel upload or by searching registered students. The draft can be edited before saving.
-- Edit, deactivate, reactivate and delete.
-- Add registered students, remove them, or transfer them to another group.
-- Export a group's students to Excel.
-
-### Students
-- Add one student, with "حفظ وإضافة آخر" for entering several.
-- Bulk add, manually or from Excel, up to 200 at once.
-- Edit, deactivate, reactivate and permanently delete.
-- Details page with profile, groups and attendance history.
-- QR card for one student, or all students matching the current search and filters. Cards can be printed.
-
-### Attendance
-- Scan a QR card or type the student code (Latin or Arabic digits).
-- Check-in opens 30 minutes before the class starts and closes at its end time.
-- Confirm before check-in. Cancel a check-in afterwards.
-- History per student with filters for subject, teacher, group and date range, plus "last 7 days" and "last 30 days".
-
-### Appearance
-In **الإعدادات** choose automatic (follows the device, the default), light or dark. The choice is saved in that browser. Printed QR cards stay white.
-
-### Term reset
-Deletes **all groups and all attendance**. Students, teachers, subjects and academic years stay. It requires:
-1. Ticking the backup box.
-2. Typing `RESET` on the screen.
-3. Typing the server's confirmation word, which is sent to the backend and is not stored in the code.
-4. A final confirmation.
-
-There is no undo, and attendance cannot be exported.
+Unknown routes go to Home.
 
 ## Business rules
 
@@ -130,82 +115,95 @@ There is no undo, and attendance cannot be exported.
 |---|---|
 | National ID | 14 digits |
 | Student phone | Egyptian mobile: `010`, `011`, `012` or `015`, 11 digits |
-| Teacher phone | Required in the form; checked by the backend |
-| Phone input | Arabic digits, `+20`, `0020` and a missing leading `0` are normalized for students |
-| Schedule | At least one slot; end after start; no overlap on the same day |
+| Parent phone | Optional. An unusual number gives a warning |
+| Teacher phone | Required. The backend checks the format |
+| Schedule | At least one time. End after start. No overlap on the same day |
 | Excel file | `.xlsx`, up to 5 MB |
 
 Excel columns: `الاسم`, `التليفون`, `الرقم القومي`, and optionally `تليفون ولي الأمر`.
 
+Arabic digits are accepted. In student phones, `+20`, `0020` and a missing leading `0` are corrected.
+
 ### Groups and students
 - A student cannot be in two active groups with the same teacher, subject and year.
-- Transfer is only allowed between groups with the same teacher, subject and year.
-- The academic year of a group with students cannot be changed.
-- The academic year of a student in an active group cannot be changed.
-- A brand new student is added in **الطلاب** first (or while importing a new group from Excel), then searched for inside the group.
+- A transfer is only possible between groups with the same teacher, subject and year.
+- A group's academic year cannot be changed while it has students.
+- A student's academic year cannot be changed while they are in an active group.
+- A new student is added from the students pages, or through Excel while creating a group.
 
 ### Attendance
-- Check-in is allowed only **on the group's day, from 30 minutes before the start until the end time**. A slot with no end time stays open until midnight. The time comes from the device clock. This is enforced by the screen only; the backend still accepts check-ins outside it.
-- "Today" for attendance comes from the server. Home and timetable use the device date.
+- Check-in is open **only on the group's day, from 30 minutes before the start until the end time**. With no end time, it stays open until midnight.
 - A deactivated student cannot be checked in.
+- "Today" for check-in comes from the server, but the time comes from the device clock. Home and the timetable use the device date.
+- The time and day rule is enforced **by the screen only**.
+
+### Term reset
+Permanently deletes **all groups, weekly times, student links and attendance records**. Students (with their codes and QR cards), teachers, subjects and academic years stay.
+
+The user opens a popup from **الإعدادات** and types `RESET`, which is sent as `{ "confirmText": "RESET" }`. On success the four deleted counts are shown. On failure the popup stays open with the server's message.
+
+There is no undo. Take a database backup first.
 
 ### Messages
-- **Red** means an error.
-- **Yellow** means a warning, such as a duplicate or unusual national ID. Warnings do not block saving.
+**Red** is an error. **Yellow** is a warning, such as a duplicate or unusual national ID, and does not block saving.
 
 ## Project structure
 ```
 src/
-  main.jsx              Routes and query client
-  index.css             Theme and shared styles
+  main.jsx              Routes, layout and query client
+  index.css             Theme, shared styles and motion
   lib/
     api.js              Fetch wrapper and ApiError
-    auth.js             Token storage, ready for login
+    auth.js             Session storage and sign out
     groups.js           Validation, schedules, check-in window, phones, codes
     theme.js            Light and dark theme
     payload.js          Teacher request body
     exportGroup.js      Excel export
     *.test.js           Logic tests
   hooks/
-    useList.js          Search, filters and pagination for lists
+    useList.js          Search, filters and pages for lists
   components/
-    ui.jsx              Icons, Dialog, confirm, toast, badge, fields
-    Pager.jsx           Pagination
-    FormModal.jsx       Dialog with a form
-    ResourcePage.jsx    Shared page for years, subjects and teachers
-    BackButton.jsx
+    ui.jsx              Icons, dialog, confirm, toast, badge, fields
+    ProtectedRoute.jsx  Sends signed-out users to /login
     Menu.jsx            Sidebar and mobile menu
-    CancelAttendance.jsx
+    Logo.jsx            Round church logo
+    ResourcePage.jsx    Shared page for years, subjects and teachers
+    FormModal.jsx       Dialog with a form
+    Pager.jsx           Pagination
+    BackButton.jsx
     ExportButton.jsx
+    CancelAttendance.jsx
   features/
-    pages.jsx           Years, subjects and teachers setup
+    Login.jsx
+    Settings.jsx        Theme, sign out and term reset
+    Attendance.jsx      Scanner and check-in
+    schedule.jsx        Home and timetable
+    pages.jsx           Setup for years, subjects and teachers
     LinkedForm.jsx      Year and subject form
     LinkedNames.jsx     Linked names in tables
     TeacherForm.jsx
     TeacherSubjects.jsx
-    schedule.jsx        Home and timetable
-    Attendance.jsx      Scanner and check-in
-    Settings.jsx        Appearance and term reset
     groups/             GroupsPage, CreateGroup, GroupDetails, Transfer,
-                        ManualStudent (used by bulk add), shared
+                        ManualStudent, shared (pickers, form fields, QR cards)
     students/           StudentsPage, StudentDetails, StudentForm,
                         BulkStudents, History
-public/logo.webp        Church logo
-public/favicon.png      Browser tab icon
+public/                 logo.webp, favicon.png, apple-touch-icon.png
 ```
 
 ## How the code works
-- **API calls:** every request goes through `lib/api.js`. The backend answers `{ success, message, data, errors }`, and failures become an `ApiError` with a status and an Arabic message.
-- **Caching:** data is fresh for 5 minutes. A save or delete marks it stale, so changes by another user can take up to 5 minutes to appear.
-- **Lists:** `useList` keeps search, filters and page number while you move around. A full refresh clears them.
+- **Requests:** all go through `lib/api.js`, which adds the session token. The backend answers `{ success, message, data, errors }`. A failure becomes an `ApiError` with the status and message.
+- **Session:** the token is kept in `localStorage` for one day, or less if it expires sooner. A `401` clears it and returns to the sign-in page. Signing out reloads the app, which also drops cached data and drafts. It does not cancel the token on the server.
+- **Caching:** data stays fresh for 5 minutes. A save or delete marks it stale. Changes made by another user can take up to 5 minutes to appear.
+- **Lists:** search, filters and page number are remembered while you move around, and cleared by a refresh.
 - **Drafts:** the create-group and bulk-add drafts are kept in memory only, because they contain national IDs. The browser warns before a refresh.
-- **409 errors:** a duplicate enrollment is told apart from a time clash by the text `نفس المدرس` in the message. If the backend changes that wording, update `lib/groups.js`.
+- **Conflicts:** a duplicate enrollment is told apart from a time clash by the text `نفس المدرس` in the `409` message. If the backend changes that wording, update `lib/groups.js`.
 
-## API endpoints
-The app uses 36 endpoints. All paths start with `/api`.
+## API
+The app uses 37 endpoints. All paths start with `/api`.
 
 | Area | Endpoints |
 |---|---|
+| Sign in | `POST /auth/login` |
 | Academic years | `GET /academic-years` · `POST /academic-years` · `PUT /academic-years/{id}` · `DELETE /academic-years/{id}` · `GET /academic-years/{id}/subjects` |
 | Subjects | `GET /subjects` · `POST /subjects` · `PUT /subjects/{id}` · `DELETE /subjects/{id}` · `GET /subjects/{id}/academic-years` |
 | Teachers | `GET /teachers` · `POST /teachers` · `PUT /teachers/{id}` · `DELETE /teachers/{id}` · `GET /teachers/{id}/grade-subjects` |
@@ -214,64 +212,46 @@ The app uses 36 endpoints. All paths start with `/api`.
 | Attendance | `GET /attendance/lookup/{code}` · `POST /attendance/check-in` · `GET /attendance/students/{studentId}` · `DELETE /attendance/{attendanceId}` |
 | Settings | `POST /settings/reset-term` |
 
-Not used: `GET` by ID for academic years, subjects, teachers and students.
-
-API documentation: `https://church.doasp.net/swagger`
-
 ## Design system
-- Font: Alexandria.
-- Brand color `#14544c`; colors are defined in `src/index.css`.
-- Dark theme: `data-theme="dark"` on `<html>` replaces the color values. All neutrals are shades of the brand teal. Use `side` for the menu, `surface` for cards, `accent` for brand-colored text and `brand` for backgrounds under white text. `index.html` sets the theme before the first paint.
-- Shared classes: `btn`, `btn-primary`, `input`, `choice`, `note-error`, `note-warn`.
-- Right-to-left layout, checked down to 320px wide.
-- From 1024px wide: a sidebar that stays in place while the page scrolls. Below that: a top bar with a menu button that opens a side menu (`src/components/Menu.jsx`).
-- Focus is shown with a soft shadow. Motion is short and calm, about a fifth of a second: pages and new messages fade in, the side menu slides, buttons press in. All of it is turned off when the device asks for reduced motion.
+- **Font:** Alexandria, loaded from Google Fonts.
+- **Colors:** defined in `src/index.css`; the brand color is `#14544c`. Use `side` for the menu, `surface` for cards, `accent` for brand-colored text and `brand` for backgrounds under white text.
+- **Dark theme:** `data-theme="dark"` on `<html>` swaps the color values. `index.html` applies it before the first paint. Printed QR cards stay white.
+- **Shared classes:** `btn`, `btn-primary`, `input`, `choice`, `note-error`, `note-warn`, `enter`.
+- **Layout:** right-to-left, down to 320px wide. From 1024px there is a fixed sidebar; below that, a top bar with a side menu.
+- **Motion:** short and calm, for pages, messages, the side menu and buttons. It is turned off when the device asks for reduced motion.
 
 ## Testing
-`npm test` covers the logic: schedules, the check-in window, phones, draft validation, warnings, attendance codes, error types and the API wrapper.
+`npm test` runs 13 tests of the logic: schedules, the check-in window, phones, drafts, warnings, attendance codes, the session, request bodies and the API wrapper.
 
-There are **no automated screen tests** in the project. Screens were checked during development with temporary browser scripts and fake data.
+There are no automated screen tests.
 
 ## Security
-- There is **no login yet**. Anyone who reaches the app or the API may read and change data.
-- Student data includes national IDs and phone numbers.
-- Real protection must be on the backend. Hiding a button in the frontend protects nothing.
-- Exported Excel files contain national IDs. Share them carefully.
-- Test delete, cancel and term reset with invented data only.
-
-## Authentication: next step
-Needed from the backend:
-1. Login, logout and current-user endpoints.
-2. Cookie (preferred: `HttpOnly`, `Secure`, `SameSite`, with CSRF protection) or Bearer token, and the session length.
-3. Roles and permissions, especially for attendance, delete and term reset.
-
-Needed in the frontend:
-- Login page and protected routes.
-- Redirect to login on `401` (there is a `TODO` in `lib/api.js`).
-- Send credentials with requests if cookies are used.
-- On logout, clear cached data and unsaved drafts. A full page reload does both.
+- Real protection must be on the backend. The sign-in page only controls what the screen shows.
+- There are no roles. Anyone who signs in can do everything, including the term reset.
+- Student data includes national IDs and phone numbers. Exported Excel files contain them too, so share them carefully.
+- The duplicate check sends the national ID in the address of a search request, so it may appear in server logs.
+- Try delete, cancel and term reset with invented data only.
 
 ## Known limitations
 | Limitation | Needs |
 |---|---|
-| Lists of years, subjects, teachers and students make one extra request per row | Backend to include names and groups in list responses |
-| Attendance on a wrong day or time is blocked only on screen | Backend check |
-| Changing year or subject links might drop links to deactivated items (unconfirmed) | Testing on the live API |
-| A failed history filter request replaces the whole page | Frontend fix |
-| No absence reports or attendance percentages | Backend session tracking |
-| `npm audit` reports moderate warnings from the Excel library's dependencies | Update `write-excel-file` to 4.1.18 or newer |
-| The term reset returned a server error in one live attempt | Backend investigation |
+| Term reset returned a server error in one live attempt; not yet confirmed fixed | Test with a backup, check server logs |
+| Temporary: a failed term reset shows the raw server answer (`details` in `Settings.jsx`) | Remove once fixed |
+| The check-in day and time rule is not enforced by the server | Backend check |
+| Lists of years, subjects, teachers and students make one extra request per row | Backend to include names and groups in lists |
+| No absence list or attendance percentages | Backend session records |
+| No moving students up a year | Backend support |
+| A failed filter request on attendance history replaces the whole page | Frontend fix |
+| Years, subjects and teachers pages have their own message popup, without the fade | Use the shared `useToast` |
+| Changing year or subject links might drop links to deactivated items (unconfirmed) | Test on the live API |
+| `npm audit` reports moderate warnings from the Excel library's dependencies | Update `write-excel-file` |
 
 ## Troubleshooting
 | Problem | Fix |
 |---|---|
 | `Failed to resolve import` | Run `npm install`, then restart `npm run dev` |
-| `404` on refresh after deployment | Configure the host to serve `index.html` for every route |
-| Camera does not open | Use HTTPS or `localhost`, and allow camera access, or type the code |
-| "تعذر الاتصال بالخادم" | Check the internet connection, backend status and CORS |
-| Old icon still in the browser tab | `Ctrl + F5` |
-
-## Login
-- `/login` uses `POST /api/auth/login`. Every other page needs a session.
-- The session is stored in `localStorage` for one day. **تسجيل الخروج** in **الإعدادات** ends the session on this device and reloads the app, which drops cached data and unsaved drafts. It does not cancel the token on the server.
-- A `401` from the API clears the session and returns to the login page.
+| `404` on refresh after deployment | Make the host serve `index.html` for every route |
+| Camera does not open | Use HTTPS or `localhost` and allow camera access, or type the code |
+| "تعذر الاتصال بالخادم" | Check the internet connection, the backend and CORS |
+| Sent back to sign in | The session lasts one day at most. Sign in again |
+| Old icon in the browser tab | `Ctrl + F5` |
