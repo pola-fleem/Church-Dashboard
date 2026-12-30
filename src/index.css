@@ -1,0 +1,83 @@
+@import "tailwindcss";
+@theme {
+  --font-sans: Alexandria, system-ui, sans-serif;
+  --color-brand: #14544c; --color-brand-soft: #e3efec; --color-ink: #17242b;
+  --color-muted: #55666e; --color-line: #d8e0e3; --color-ground: #f4f7f7; --color-danger: #a8261b;
+  --color-surface: #fff; --color-accent: #14544c; --color-danger-solid: #a8261b; --color-toast: #17242b;
+  --color-side: #14544c; --color-side-active: #fff; --color-side-active-ink: #14544c;
+  --ease-ui: cubic-bezier(0.23, 1, 0.32, 1);
+}
+/* dark: every neutral is a shade of the brand teal. brand, side and danger-solid sit under white text,
+   so they stay dark; accent and danger are text colors. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-ground: #0e1716; --color-surface: #15211f; --color-line: #2a3d39; --color-ink: #e3eeeb; --color-muted: #97b0aa;
+  --color-brand: #1c6a5e; --color-brand-soft: #1c3531; --color-accent: #7ccfbf;
+  --color-side: #12423b; --color-side-active: #bcd9d3; --color-side-active-ink: #0f3d36;
+  --color-danger: #f0a197; --color-danger-solid: #9c342b; --color-toast: #2b423d;
+  --color-red-50: #352120; --color-red-300: #6b3a35; --color-yellow-300: #d9c56a;
+  scrollbar-color: var(--color-line) var(--color-ground);
+}
+:root[data-theme='dark'] dialog:not(.drawer) { border: 1px solid var(--color-line); }
+:root[data-theme='dark'] dialog::backdrop { background: rgb(3 10 9 / 0.65); }
+/* printed cards stay black on white in both themes */
+:root[data-theme='dark'] .light { color-scheme: light; --color-surface: #fff; --color-ink: #17242b; --color-line: #d8e0e3; --color-brand: #14544c; }
+:root[data-theme='dark'] .note-warn { background: #33301a; border-color: #6e6533; color: #eadf9f; }
+html { @apply bg-ground text-ink; caret-color: var(--color-accent); accent-color: var(--color-accent); }
+::selection { background: var(--color-brand); color: white; }
+/* a shadow instead of a colored ring; the transparent outline still shows in Windows high-contrast mode */
+:focus-visible { outline: 2px solid transparent; box-shadow: 0 3px 12px rgb(23 36 43 / 0.22); }
+
+@utility btn { @apply inline-flex min-h-10 min-w-10 justify-center items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-sm cursor-pointer transition-transform duration-150 ease-ui active:scale-[0.97] disabled:opacity-50 disabled:cursor-default disabled:active:scale-100; }
+@utility btn-primary { @apply btn border-brand bg-brand text-white; }
+@utility input { @apply w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm placeholder:text-muted disabled:bg-line/50 disabled:text-muted disabled:cursor-not-allowed; }
+@utility choice { @apply flex items-center gap-2 rounded-lg border border-line px-3 py-2 cursor-pointer has-checked:border-accent has-checked:bg-brand-soft; }
+
+dialog { opacity: 0; scale: 0.96; transition: opacity 200ms var(--ease-ui), scale 200ms var(--ease-ui); }
+dialog[open] { opacity: 1; scale: 1; }
+@starting-style { dialog[open] { opacity: 0; scale: 0.96; } }
+dialog::backdrop { background: rgb(23 36 43 / 0.45); }
+/* calm motion: short fades that show what just appeared. "backwards" leaves no transform behind when it ends. */
+@keyframes rise { from { opacity: 0; translate: 0 8px; } }
+@keyframes fade { from { opacity: 0; } }
+@utility enter { animation: rise 220ms var(--ease-ui) backwards; }
+/* the side menu also slides back out when it closes */
+dialog.drawer { transition: translate 150ms var(--ease-ui), opacity 150ms var(--ease-ui), overlay 150ms allow-discrete, display 150ms allow-discrete; }
+nav a, dialog.drawer a { transition: background-color 150ms ease, color 150ms ease; }
+
+/* very large screens: the login page grows with them (everything on it is sized in rem) */
+@media (width >= 150rem) and (height >= 75rem) { html:has([data-page='login']) { font-size: 150%; } }
+@media (width >= 220rem) and (height >= 110rem) { html:has([data-page='login']) { font-size: 200%; } }
+/* a phone or small tablet held sideways */
+@custom-variant short (@media (orientation: landscape) and (max-height: 600px) and (width < 64rem));
+/* the side menu slides in from the right instead of growing like the other dialogs */
+dialog.drawer { scale: 1; translate: 100% 0; }
+dialog.drawer[open] { translate: 0 0; transition: translate 200ms var(--ease-ui), opacity 200ms var(--ease-ui); }
+@starting-style { dialog.drawer[open] { scale: 1; translate: 100% 0; } }
+/* keeps the top bar from covering what the page scrolls to */
+@media (width < 64rem) { html { scroll-padding-top: 4rem; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+@media print {
+  body * { visibility: hidden; }
+  .print-area, .print-area * { visibility: visible; }
+  .print-area { position: absolute; overflow: visible; }
+}
+
+/* the native arrow can't be positioned, so draw our own 12px in from the left edge */
+select {
+  appearance: none;
+  padding-left: 2.25rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2317242b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: left 12px center;
+  background-size: 12px;
+}
+
+/* one look for every message: red means it failed, yellow means check this */
+@utility note-error { animation: fade 200ms ease backwards; @apply rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-danger; }
+@utility note-warn { animation: fade 200ms ease backwards; @apply rounded-lg border border-yellow-400 bg-yellow-100 px-3 py-2 text-sm text-yellow-950; }
+:root[data-theme='dark'] :focus-visible { box-shadow: 0 0 0 2px var(--color-accent); }
+:root[data-theme='dark'] select:not(.light select) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e6eeef' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
+
+/* the browser's autofill paints its own light background, which breaks dark mode */
+input:-webkit-autofill { -webkit-text-fill-color: var(--color-ink); box-shadow: inset 0 0 0 100px var(--color-surface); caret-color: var(--color-accent); }
